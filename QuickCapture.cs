@@ -67,12 +67,19 @@ internal sealed class CaptureHost : NativeWindow, IDisposable
         selecting = true;
         try
         {
-            Screen screen = Screen.FromPoint(Cursor.Position);
-            Rectangle bounds = screen.Bounds;
+            Rectangle bounds = SystemInformation.VirtualScreen;
             using (var snapshot = new Bitmap(bounds.Width, bounds.Height, PixelFormat.Format24bppRgb))
             {
                 using (Graphics graphics = Graphics.FromImage(snapshot))
-                    graphics.CopyFromScreen(bounds.Location, Point.Empty, bounds.Size);
+                {
+                    graphics.Clear(Color.Black);
+                    foreach (Screen monitor in Screen.AllScreens)
+                    {
+                        Rectangle area = monitor.Bounds;
+                        var offset = new Point(area.Left - bounds.Left, area.Top - bounds.Top);
+                        graphics.CopyFromScreen(area.Location, offset, area.Size);
+                    }
+                }
 
                 using (var selector = new RegionSelector(bounds, snapshot))
                 {
@@ -121,6 +128,7 @@ internal sealed class RegionSelector : Form
         AutoScaleMode = AutoScaleMode.None;
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.Manual;
+        MaximumSize = bounds.Size;
         Bounds = bounds;
         ShowInTaskbar = false;
         TopMost = true;
