@@ -8,6 +8,7 @@ internal sealed class CaptureHost : NativeWindow, IDisposable
 {
     private const int HotkeyId = 1;
     private readonly NotifyIcon tray;
+    private readonly Icon captureIcon;
     private readonly ContextMenuStrip menu;
     private bool selecting;
 
@@ -35,8 +36,10 @@ internal sealed class CaptureHost : NativeWindow, IDisposable
         menu = new ContextMenuStrip();
         menu.Items.Add("Capture region", null, delegate { CaptureRegion(); });
         menu.Items.Add("Exit", null, delegate { Application.ExitThread(); });
+        using (var iconStream = typeof(CaptureHost).Assembly.GetManifestResourceStream("QuickCapture.ico"))
+            captureIcon = new Icon(iconStream, SystemInformation.SmallIconSize);
         tray = new NotifyIcon {
-            Icon = SystemIcons.Application, Text = "QuickCapture | Click to capture",
+            Icon = captureIcon, Text = "QuickCapture | Click to capture",
             ContextMenuStrip = menu, Visible = true
         };
         tray.MouseClick += delegate(object sender, MouseEventArgs e)
@@ -99,6 +102,7 @@ internal sealed class CaptureHost : NativeWindow, IDisposable
     {
         UnregisterHotKey(Handle, HotkeyId);
         tray.Dispose();
+        captureIcon.Dispose();
         menu.Dispose();
         DestroyHandle();
     }
