@@ -7,7 +7,8 @@ if not exist "%capture_csc%" (
   pause
   exit /b 1
 )
-"%capture_csc%" /nologo /target:winexe /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:Microsoft.CSharp.dll /win32icon:"%~dp0QuickCapture.ico" /resource:"%~dp0QuickCapture.ico",QuickCapture.ico /out:"%~dp0QuickCapture.exe" "%~dp0QuickCapture.cs"
+for %%I in ("%capture_csc%") do set "capture_framework=%%~dpI"
+"%capture_csc%" /nologo /target:winexe /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:Microsoft.CSharp.dll /r:"%capture_framework%WPF\UIAutomationClient.dll" /r:"%capture_framework%WPF\UIAutomationTypes.dll" /r:"%capture_framework%WPF\WindowsBase.dll" /win32icon:"%~dp0QuickCapture.ico" /resource:"%~dp0QuickCapture.ico",QuickCapture.ico /out:"%~dp0QuickCapture.exe" "%~dp0QuickCapture.cs" "%~dp0DoubleClickPaste.cs"
 if errorlevel 1 (
   echo If QuickCapture is already running, exit it from its tray menu and try again.
   pause

@@ -8,8 +8,8 @@ using Microsoft.Win32;
 using System.Reflection;
 
 [assembly: AssemblyTitle("QuickCapture")]
-[assembly: AssemblyVersion("0.4.0.0")]
-[assembly: AssemblyFileVersion("0.4.0.0")]
+[assembly: AssemblyVersion("0.5.0.0")]
+[assembly: AssemblyFileVersion("0.5.0.0")]
 
 internal sealed class CaptureHost : NativeWindow, IDisposable
 {
@@ -18,6 +18,7 @@ internal sealed class CaptureHost : NativeWindow, IDisposable
     private readonly Icon captureIcon;
     private readonly ContextMenuStrip menu;
     private readonly ToolStripMenuItem startupItem;
+    private readonly DoubleClickPaste doubleClickPaste = new DoubleClickPaste();
     private bool selecting;
 
     [DllImport("user32.dll")]
@@ -60,7 +61,7 @@ internal sealed class CaptureHost : NativeWindow, IDisposable
         startupItem = new ToolStripMenuItem("Start with Windows");
         startupItem.Click += delegate { ToggleStartup(); };
         menu.Items.Add(startupItem);
-        menu.Items.Add("QuickCapture v0.4.0").Enabled = false;
+        menu.Items.Add("QuickCapture v0.5.0").Enabled = false;
         menu.Items.Add("Exit", null, delegate { Application.ExitThread(); });
         using (var iconStream = typeof(CaptureHost).Assembly.GetManifestResourceStream("QuickCapture.ico"))
             captureIcon = new Icon(iconStream, SystemInformation.SmallIconSize);
@@ -113,6 +114,7 @@ internal sealed class CaptureHost : NativeWindow, IDisposable
         if (selecting)
             return;
 
+        doubleClickPaste.Cancel();
         selecting = true;
         try
         {
@@ -140,6 +142,7 @@ internal sealed class CaptureHost : NativeWindow, IDisposable
                         var data = new DataObject();
                         data.SetImage(image);
                         Clipboard.SetDataObject(data, true, 8, 50);
+                        doubleClickPaste.Arm();
                     }
                 }
             }
@@ -156,6 +159,7 @@ internal sealed class CaptureHost : NativeWindow, IDisposable
 
     public void Dispose()
     {
+        doubleClickPaste.Dispose();
         UnregisterHotKey(Handle, HotkeyId);
         tray.Dispose();
         captureIcon.Dispose();
