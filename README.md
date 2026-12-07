@@ -2,6 +2,12 @@
 
 작업 표시줄 알림 영역에서 화면을 캡처해 ChatGPT나 Claude에 붙여넣는 Windows 도구입니다. 캡처 이미지는 클립보드에 복사되므로 파일로 따로 저장할 필요가 없습니다.
 
+## v0.5.0 다운로드 및 변경 사항
+
+- [v0.5.0 소스 ZIP](https://github.com/Kwandong/quickcapture/archive/e1b0af550c8dff8d80a08ea5565bf8ff9012c80b.zip)
+- [v0.5.0 배포 안내](docs/releases/v0.5.0.md)
+- [전체 변경 이력](CHANGELOG.md)
+
 ## 설치 및 사용법
 
 1. 저장소 ZIP을 다운로드해 압축을 모두 풀거나 Git으로 복제하고 `Start.cmd`를 실행합니다. 처음 실행하면 Windows 로그인 시 자동 시작하도록 등록합니다. 실행할 때 Windows의 .NET Framework 4.x 컴파일러를 사용해 `QuickCapture.exe`를 생성합니다.
@@ -30,7 +36,8 @@
 
 ## 업데이트
 
-기존 아이콘에서 `Exit`를 선택한 뒤 기존 폴더에서 `git pull --ff-only`를 실행하거나 최신 ZIP을 같은 폴더에 압축 해제하고 `Start.cmd`를 실행합니다. 
+기존 아이콘에서 `Exit`를 선택한 뒤 기존 폴더에서 `git pull --ff-only`를 실행하거나 최신 ZIP을 같은 폴더에 압축 해제하고 `Start.cmd`를 실행합니다.
+
 ## v0.5.0 검증 상태
 
 - Windows 11 빌드 및 실행, 영역 캡처, 클립보드 복사, ChatGPT 더블클릭 붙여넣기: 사용자 테스트 PASS (2026-12-07).
