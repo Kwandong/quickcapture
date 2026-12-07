@@ -7,7 +7,7 @@ if not exist "%capture_csc%" (
   pause
   exit /b 1
 )
-"%capture_csc%" /nologo /target:winexe /r:System.Windows.Forms.dll /r:System.Drawing.dll /win32icon:"%~dp0QuickCapture.ico" /resource:"%~dp0QuickCapture.ico",QuickCapture.ico /out:"%~dp0QuickCapture.exe" "%~dp0QuickCapture.cs"
+"%capture_csc%" /nologo /target:winexe /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:Microsoft.CSharp.dll /win32icon:"%~dp0QuickCapture.ico" /resource:"%~dp0QuickCapture.ico",QuickCapture.ico /out:"%~dp0QuickCapture.exe" "%~dp0QuickCapture.cs"
 if errorlevel 1 (
   echo If QuickCapture is already running, exit it from its tray menu and try again.
   pause

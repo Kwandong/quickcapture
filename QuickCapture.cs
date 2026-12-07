@@ -3,6 +3,13 @@ using System.Drawing;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
+using System.Threading;
+using Microsoft.Win32;
+using System.Reflection;
+
+[assembly: AssemblyTitle("QuickCapture")]
+[assembly: AssemblyVersion("0.4.0.0")]
+[assembly: AssemblyFileVersion("0.4.0.0")]
 
 internal sealed class CaptureHost : NativeWindow, IDisposable
 {
@@ -10,6 +17,7 @@ internal sealed class CaptureHost : NativeWindow, IDisposable
     private readonly NotifyIcon tray;
     private readonly Icon captureIcon;
     private readonly ContextMenuStrip menu;
+    private readonly ToolStripMenuItem startupItem;
     private bool selecting;
 
     [DllImport("user32.dll")]
@@ -24,10 +32,24 @@ internal sealed class CaptureHost : NativeWindow, IDisposable
     [STAThread]
     private static void Main()
     {
-        SetProcessDpiAwarenessContext(new IntPtr(-4));
-        Application.EnableVisualStyles();
-        using (var host = new CaptureHost())
-            Application.Run();
+        bool firstInstance;
+        using (var mutex = new Mutex(true, @"Local\QuickCapture.SingleInstance", out firstInstance))
+        {
+            if (!firstInstance)
+                return;
+
+            try
+            {
+                SetProcessDpiAwarenessContext(new IntPtr(-4));
+                Application.EnableVisualStyles();
+                using (var host = new CaptureHost())
+                    Application.Run();
+            }
+            finally
+            {
+                mutex.ReleaseMutex();
+            }
+        }
     }
 
     private CaptureHost()
@@ -35,6 +57,10 @@ internal sealed class CaptureHost : NativeWindow, IDisposable
         CreateHandle(new CreateParams());
         menu = new ContextMenuStrip();
         menu.Items.Add("Capture region", null, delegate { CaptureRegion(); });
+        startupItem = new ToolStripMenuItem("Start with Windows");
+        startupItem.Click += delegate { ToggleStartup(); };
+        menu.Items.Add(startupItem);
+        menu.Items.Add("QuickCapture v0.4.0").Enabled = false;
         menu.Items.Add("Exit", null, delegate { Application.ExitThread(); });
         using (var iconStream = typeof(CaptureHost).Assembly.GetManifestResourceStream("QuickCapture.ico"))
             captureIcon = new Icon(iconStream, SystemInformation.SmallIconSize);
@@ -50,6 +76,29 @@ internal sealed class CaptureHost : NativeWindow, IDisposable
 
         // Keep the shortcut available when another application has not claimed it.
         RegisterHotKey(Handle, HotkeyId, 0x4003, (uint)Keys.Q);
+
+        try
+        {
+            StartupRegistration.Initialize();
+            startupItem.Checked = StartupRegistration.IsEnabled();
+        }
+        catch (Exception error)
+        {
+            MessageBox.Show("Windows startup setup failed: " + error.Message, "QuickCapture");
+        }
+    }
+
+    private void ToggleStartup()
+    {
+        try
+        {
+            StartupRegistration.SetEnabled(!StartupRegistration.IsEnabled());
+            startupItem.Checked = StartupRegistration.IsEnabled();
+        }
+        catch (Exception error)
+        {
+            MessageBox.Show("Windows startup setup failed: " + error.Message, "QuickCapture");
+        }
     }
 
     protected override void WndProc(ref Message message)
@@ -112,6 +161,123 @@ internal sealed class CaptureHost : NativeWindow, IDisposable
         captureIcon.Dispose();
         menu.Dispose();
         DestroyHandle();
+    }
+}
+
+internal static class StartupRegistration
+{
+    private const string SettingsKey = @"Software\QuickCapture";
+    private const string ConfiguredValue = "StartupConfigured";
+
+    private static string StartupFolder
+    {
+        get { return Environment.GetFolderPath(Environment.SpecialFolder.Startup); }
+    }
+
+    private static string ManagedShortcut
+    {
+        get { return System.IO.Path.Combine(StartupFolder, "QuickCapture.lnk"); }
+    }
+
+    private static string LegacyShortcut
+    {
+        get { return System.IO.Path.Combine(StartupFolder, "QuickCapture.exe.lnk"); }
+    }
+
+    public static void Initialize()
+    {
+        using (var settings = Registry.CurrentUser.CreateSubKey(SettingsKey))
+        {
+            if (settings.GetValue(ConfiguredValue) == null)
+            {
+                SetEnabled(true);
+            }
+        }
+    }
+
+    public static bool IsEnabled()
+    {
+        return PointsToThisApp(ManagedShortcut) || PointsToThisApp(LegacyShortcut);
+    }
+
+    public static void SetEnabled(bool enabled)
+    {
+        if (enabled)
+        {
+            if (!IsEnabled())
+            {
+                if (System.IO.File.Exists(ManagedShortcut))
+                    throw new InvalidOperationException("A different QuickCapture shortcut is already in the Startup folder. Remove or update that shortcut first.");
+
+                WriteShortcut(ManagedShortcut);
+            }
+        }
+        else
+        {
+            foreach (string path in new[] { ManagedShortcut, LegacyShortcut })
+            {
+                if (PointsToThisApp(path))
+                    System.IO.File.Delete(path);
+            }
+        }
+
+        // Preserve the user's choice, including after a restart or an update.
+        using (var settings = Registry.CurrentUser.CreateSubKey(SettingsKey))
+            settings.SetValue(ConfiguredValue, 1, RegistryValueKind.DWord);
+    }
+
+    private static bool PointsToThisApp(string path)
+    {
+        if (!System.IO.File.Exists(path))
+            return false;
+
+        return string.Equals(ReadShortcutTarget(path), Application.ExecutablePath,
+            StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string ReadShortcutTarget(string path)
+    {
+        dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell", true));
+        try
+        {
+            dynamic shortcut = shell.CreateShortcut(path);
+            try
+            {
+                return (string)shortcut.TargetPath;
+            }
+            finally
+            {
+                Marshal.FinalReleaseComObject((object)shortcut);
+            }
+        }
+        finally
+        {
+            Marshal.FinalReleaseComObject((object)shell);
+        }
+    }
+
+    private static void WriteShortcut(string path)
+    {
+        dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell", true));
+        try
+        {
+            dynamic shortcut = shell.CreateShortcut(path);
+            try
+            {
+                shortcut.TargetPath = Application.ExecutablePath;
+                shortcut.WorkingDirectory = Application.StartupPath;
+                shortcut.Description = "QuickCapture";
+                shortcut.Save();
+            }
+            finally
+            {
+                Marshal.FinalReleaseComObject((object)shortcut);
+            }
+        }
+        finally
+        {
+            Marshal.FinalReleaseComObject((object)shell);
+        }
     }
 }
 
